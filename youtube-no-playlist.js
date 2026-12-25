@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Youtube No Playlist
 // @namespace    http://tampermonkey.net/
-// @version      0.3
+// @version      0.4
 // @description  Add a link to YouTube playlists to play video without list.
 // @author       You
 // @match        https://www.youtube.com/*
@@ -9,22 +9,28 @@
 // ==/UserScript==
 
 setInterval(function() {
-    let elements = document.querySelectorAll("a.ytd-playlist-video-renderer");
-    for (let i = 0; i < elements.length; ++i) {
-        let match = elements[i].href.match(".*?v=[^&]*");
-        if (match.length == 0) {
+    if (location.pathname !== "/playlist") {
+        return;
+    }
+
+    const titles = document.querySelectorAll(
+        'yt-lockup-view-model h3 > a.ytLockupMetadataViewModelTitle[href^="/watch?"]'
+    );
+    for (const title of titles) {
+        const params = new URL(title.href).searchParams;
+        const videoId = params.get("v");
+        if (!videoId || !params.get("list")) {
             continue;
         }
-        let parent = elements[i].parentElement;
-        let link = parent.querySelector("a#watch-without-list");
-        if (link != null) {
-            link.setAttribute("href", match[0]);
-        } else {
+
+        const heading = title.parentElement;
+        let link = heading.parentElement.querySelector(":scope > a.watch-without-list");
+        if (!link) {
             link = document.createElement("a");
-            link.setAttribute("href", match[0]);
-            link.setAttribute("id", "watch-without-list");
-            link.innerText = "watch without list";
-            parent.appendChild(link);
+            link.className = "watch-without-list";
+            link.textContent = "watch without list";
+            heading.after(link);
         }
+        link.href = "/watch?" + new URLSearchParams({v: videoId});
     }
 }, 1000);
